@@ -4,7 +4,7 @@
   "repository": "vitium",
   "actor": "ros-bootstrap",
   "startedAt": "2026-10-08T12:51:23.048Z",
-  "updatedAt": "2026-12-27T21:31:31.000Z",
+  "updatedAt": "2026-12-27T21:31:35.000Z",
   "baselineDirtyPaths": [],
   "workItems": [
     {
@@ -139,13 +139,43 @@
     {
       "id": "VIT-CI-PIN-001",
       "type": "task",
-      "state": "active",
-      "semanticState": "active",
-      "evidence": [],
-      "updatedAt": "2026-12-27T21:31:31.000Z",
+      "state": "complete",
+      "semanticState": "complete",
+      "evidence": [
+        {
+          "type": "implementation",
+          "path": ".github/workflows/nuget-publish.yml"
+        },
+        {
+          "type": "tests",
+          "path": "docs/evidence/VIT-CI-PIN-001-action-pins.txt"
+        }
+      ],
+      "updatedAt": "2026-12-27T21:31:35.000Z",
       "telemetryExecutionIds": [
         "EXE-20261227T213131564Z-4bd47f06"
-      ]
+      ],
+      "latestCheckpoint": {
+        "id": "ef5a2635fb5961db65fc4ddf",
+        "recordedAt": "2026-12-27T21:31:35.000Z",
+        "executionId": "EXE-20261227T213131564Z-4bd47f06",
+        "repository": "vitium",
+        "branch": "claude/pin-actions",
+        "commit": "d85986c50533defcb18cc01afb75d961cc7d2270",
+        "remote": {
+          "name": "origin",
+          "url": "https://github.com/kemiller2002/vitium"
+        },
+        "remoteBranch": "claude/pin-actions",
+        "remoteCommit": "d85986c50533defcb18cc01afb75d961cc7d2270",
+        "summary": "Pin workflow actions to commits: applied and pushed",
+        "nextAction": "Complete",
+        "verification": {
+          "status": "verified",
+          "mechanism": "git-remote-observation"
+        }
+      },
+      "completedAt": "2026-12-27T21:31:35.000Z"
     }
   ]
 }
