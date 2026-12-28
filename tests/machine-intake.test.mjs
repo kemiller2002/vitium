@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { makeMachineIntake, MachineIntakeError } from "../service/machine-intake.mjs";
 import { createMachineHttpHandler } from "../service/machine-http.mjs";
 import { defineBinding, AuthorizationError } from "../service/machine-auth.mjs";
-import { normalizeMachineObservation, groupOccurrences, fingerprint, normalizeSignature } from "../service/machine-observation.mjs";
+import { normalizeMachineObservation, groupOccurrences, fingerprint, occurrenceKey, normalizeSignature } from "../service/machine-observation.mjs";
 
 const now = "2026-10-08T12:00:00.000Z";
 const nowSeconds = Date.parse(now) / 1000;
@@ -119,6 +119,30 @@ test("spec test 2: same fingerprint on distinct commits/runs keeps two occurrenc
   const other = normalizeMachineObservation(envelope({ subject: { checkId: "verify-routes" } }), now);
   assert.notEqual(fingerprint(other), items[0].fingerprint);
   assert.equal(normalizeSignature("Run 123 failed at deadbeefcafe"), normalizeSignature("Run 9 failed at 0123456789ab"));
+});
+
+test("failures of one check in two environments of the same run stay two occurrences", () => {
+  const stored = (environment, eventId) => {
+    const observation = normalizeMachineObservation(envelope({ top: { eventId }, subject: { environment } }), now);
+    return { envelope: observation, fingerprint: fingerprint(observation), occurrenceKey: occurrenceKey(observation) };
+  };
+  const [group, ...others] = Object.values(groupOccurrences([
+    stored("staging", "2276f8ac-a673-4d62-85a7-5d2292ef0cdd"), stored("production", "3276f8ac-a673-4d62-85a7-5d2292ef0cdd"),
+    // A second delivery from an environment already seen is not a new occurrence.
+    stored("production", "4276f8ac-a673-4d62-85a7-5d2292ef0cdd")
+  ]));
+  assert.equal(others.length, 0, "the environment does not split the candidate");
+  assert.equal(group.occurrences.length, 2, "one occurrence per environment");
+  assert.deepEqual(group.occurrences.map(x => x.environment), ["staging", "production"]);
+  assert.equal(group.deliveries, 3);
+});
+
+test("a UUID in the observed text does not split one failure into several candidates", () => {
+  const failing = id => normalizeSignature("Request " + id + " failed");
+  const expected = failing("1b4e28ba-2fa1-41d2-883f-0016d3cca427");
+  assert.equal(failing("6fa459ea-ee8a-4ca4-894e-db77e160355e"), expected);
+  assert.equal(failing("6FA459EA-EE8A-4CA4-894E-DB77E160355E"), expected);
+  assert.notEqual(normalizeSignature("Order 6fa459ea-ee8a-4ca4-894e-db77e160355e failed"), expected, "the words still tell failures apart");
 });
 
 test("replayed eventId with different content or a different workload identity conflicts", async () => {

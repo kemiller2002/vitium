@@ -41,7 +41,7 @@ dotnet add path/to/consumer.fsproj package EchelonFoundry.Vitium.Client \
 dotnet restore path/to/consumer.fsproj --source ./artifacts/nuget --source https://api.nuget.org/v3/index.json
 ```
 
-The client package references the matching Contracts package. The consuming application must supply a trusted `HttpClient` HTTPS base URL and an `IAccessTokenProvider` that obtains short-lived, scope-limited credentials from its own workload identity.
+The client package references the matching Contracts package. The consuming application must supply a trusted `HttpClient` HTTPS base URL (any stage or path prefix in it is kept) and an `IAccessTokenProvider` that obtains short-lived, scope-limited credentials from its own workload identity.
 
 A successful local install is **not** permission to send production telemetry. Machine API, server validation, sender identity/scope, idempotent durable transport and governed lifecycle must pass integration checks first.
 
@@ -49,7 +49,7 @@ A successful local install is **not** permission to send production telemetry. M
 
 **Public NuGet.org** is appropriate for redistributable SDK contracts/client code only after business ownership and package licensing are explicitly approved. Public packages are publicly downloadable even when they call a private API. Private package feeds are an alternative if the client implementation or contract must remain internal.
 
-**License: PolyForm Noncommercial 1.0.0.** Both package project files declare `<PackageLicenseExpression>PolyForm-Noncommercial-1.0.0</PackageLicenseExpression>`, and the repository includes the official license text plus its copyright notice. Previously distributed versions remain under their original licenses, and **no NuGet release has been published by this setup**. Treat the first preview publication as a separate release action requiring a green build, owner/publisher policy, protected environment and matching immutable tag.
+**License: PolyForm Noncommercial 1.0.0.** Both packages carry the repository's `LICENSE` and `NOTICE` files and declare `<PackageLicenseFile>LICENSE</PackageLicenseFile>`. They do not use a license expression, because [nuget.org accepts expressions only for OSI- or FSF-approved licenses](https://learn.microsoft.com/en-us/nuget/reference/nuspec#license) and PolyForm Noncommercial is neither. Previously distributed versions remain under their original licenses, and **no NuGet release has been published by this setup**. Treat the first preview publication as a separate release action requiring a green build, owner/publisher policy, protected environment and matching immutable tag.
 
 Before first release, verify package IDs do not conflict with existing nuget.org packages. The confirmed initial NuGet package owner is `Kevin.m.miller`; transfer or add organizational ownership later through NuGet's supported owner workflow if desired. Versions on NuGet are immutable: changes require a new version; never overwrite an existing package or reuse a preview version with different contents.
 
@@ -63,6 +63,7 @@ Prefer [NuGet Trusted Publishing](https://learn.microsoft.com/en-us/nuget/nuget-
 4. The workflow's `NuGet/login@v1` step now uses the approved NuGet owner username `Kevin.m.miller` directly. No secret or `NUGET_USER` variable is required. The GitHub environment must still exist and, ideally, require reviewer approval.
 5. Have engineering review the PolyForm Noncommercial metadata, package IDs, source, API contract, tests, dependency graph, and provenance. Update versions in **both** projects together, then create the approved immutable `vitium-nuget-vX.Y.Z` tag on a validated commit.
 6. Manually dispatch `.github/workflows/nuget-publish.yml` **against that tag**. Its tag and version checks prevent branch-tip or mismatched version publishing. It requires GitHub OIDC, gets a temporary NuGet credential and pushes Contracts before Client.
+7. If a run fails after the first upload, dispatch the workflow again against the same tag. A package version that is already published is skipped, and the missing one is uploaded. NuGet does not report whether the skipped version has the same contents, so never move a release tag: publish any change under a new version.
 
 If NuGet Trusted Publishing is unavailable or you choose a private feed, use its documented scoped-credentials approach, never a hardcoded secret in the code, script or chat.
 

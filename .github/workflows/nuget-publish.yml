@@ -64,7 +64,9 @@ jobs:
         run: |
           set -euo pipefail
           version="${GITHUB_REF_NAME#vitium-nuget-v}"
+          # A rerun skips a package that is already published. The feed does not compare contents,
+          # so a release tag must never move: publish changes under a new version.
           dotnet nuget push "artifacts/nuget/EchelonFoundry.Vitium.Contracts.$version.nupkg" \
-            --source https://api.nuget.org/v3/index.json --api-key "$NUGET_API_KEY"
+            --source https://api.nuget.org/v3/index.json --api-key "$NUGET_API_KEY" --skip-duplicate
           dotnet nuget push "artifacts/nuget/EchelonFoundry.Vitium.Client.$version.nupkg" \
-            --source https://api.nuget.org/v3/index.json --api-key "$NUGET_API_KEY"
+            --source https://api.nuget.org/v3/index.json --api-key "$NUGET_API_KEY" --skip-duplicate

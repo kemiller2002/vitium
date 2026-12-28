@@ -167,6 +167,36 @@ test("Reopen and resume applies both guarded events atomically or neither", () =
   assert.equal(resolved.state, "resolved", "a failed combined command leaves no partial reopen");
 });
 
+test("an event dated in the future is refused when the caller supplies the current time", () => {
+  const now = "2026-12-01T00:00:00.000Z";
+  const command = (occurredAt, fields = {}) => ({ to: "triaged", ...human, reason: "Triage", expectedRevision: 0, occurredAt, ...fields });
+  const triage = (occurredAt, current) => transition(newDefect(), command(occurredAt), defaultPolicy, current);
+  assert.throws(() => triage("2062-12-01T00:00:00.000Z", now), /in the future/);
+  // The clock allowance is the one machine intake uses: five minutes, inclusive.
+  assert.equal(triage("2026-12-01T00:05:00.000Z", now).state, "triaged");
+  assert.throws(() => triage("2026-12-01T00:05:00.001Z", now), /in the future/);
+  // A malformed current time must not silently disable the check.
+  for (const current of ["", "tomorrow", null, NaN]) assert.throws(() => triage(now, current), /current time/, String(current));
+  // Without a current time the module stays clock-free, as before.
+  assert.equal(triage("2062-12-01T00:00:00.000Z").state, "triaged");
+});
+
+test("the combined reopen and the accepted proposal pass the current time on", () => {
+  const now = "2026-12-01T00:00:00.000Z";
+  const late = "2062-12-01T00:00:00.000Z";
+  const resolved = resolvedDefect();
+  const reopen = { ...human, reason: "Regression", evidenceId: "run-10", affectedRelease: "v2.2.0", expectedRevision: resolved.revision, occurredAt: now };
+  const resume = { ...human, reason: "Resume", attemptId: "fix-9", workItemId: "WI-90", occurredAt: now };
+  assert.equal(reopenAndResume(resolved, reopen, resume, defaultPolicy, now).state, "in-progress");
+  assert.throws(() => reopenAndResume(resolved, { ...reopen, occurredAt: late }, { ...resume, occurredAt: late }, defaultPolicy, now), /in the future/);
+  assert.throws(() => reopenAndResume(resolved, reopen, { ...resume, occurredAt: late }, defaultPolicy, now), /in the future/);
+  const waiting = submit(toInProgress(), "fix-1", "sha-1");
+  const { proposal } = proposeFromMachineObservation(waiting, machineItem("verification.passed", "fix-1", "sha-1"));
+  const decision = { ...verifier, reason: "Independent pass", expectedRevision: waiting.revision };
+  assert.equal(acceptProposal(waiting, proposal, { ...decision, occurredAt: now }, defaultPolicy, now).state, "resolved");
+  assert.throws(() => acceptProposal(waiting, proposal, { ...decision, occurredAt: late }, defaultPolicy, now), /in the future/);
+});
+
 const machineItem = (eventType, attemptId, commit, patch = {}) => ({
   pk: "MOBS#evt-" + eventType, provenance: "application", principal: { subject: "repo:kemiller2002/summa:dokimos" },
   envelope: { eventType, subject: { commit, workItemId: "WI-77" }, correlation: { defectId: "VIT-0042", verificationAttemptId: attemptId }, ...patch }

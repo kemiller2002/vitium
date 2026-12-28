@@ -13,11 +13,13 @@ type ProbeHandler(status: HttpStatusCode, body: string) =
     inherit HttpMessageHandler()
 
     let mutable requestedPath = ""
+    let mutable requestedUris: string list = []
     let mutable authorization = ""
     let mutable idempotency = ""
     let mutable wireJson = ""
 
     member _.RequestedPath = requestedPath
+    member _.RequestedUris = requestedUris
     member _.Authorization = authorization
     member _.Idempotency = idempotency
     member _.WireJson = wireJson
@@ -25,6 +27,7 @@ type ProbeHandler(status: HttpStatusCode, body: string) =
     override _.SendAsync(request: HttpRequestMessage, cancellationToken: CancellationToken) =
         task {
             requestedPath <- request.RequestUri.AbsolutePath
+            requestedUris <- requestedUris @ [ request.RequestUri.AbsoluteUri ]
             authorization <- request.Headers.Authorization.ToString()
             idempotency <- request.Headers.GetValues("Idempotency-Key") |> Seq.head
             wireJson <- request.Content.ReadAsStringAsync(cancellationToken).GetAwaiter().GetResult()
@@ -154,6 +157,28 @@ match noCallClient.ReportObservationAsync(badSchema,CancellationToken.None).GetA
 | Error error -> assertTrue (error.Code = "unsupported_schema") "Unknown payload versions must fail locally"
 | Ok _ -> failwith "Unsupported contract was acknowledged"
 assertTrue (noCallProbe.RequestedPath = "") "Unsupported schema must not be transmitted"
+
+let sentTo (address: string) =
+    let probe = new ProbeHandler(HttpStatusCode.Created, receipt)
+    use http = new HttpClient(probe)
+    http.BaseAddress <- Uri(address)
+    let client = VitiumClient(http, tokenProvider) :> IVitiumClient
+    client.ReportObservationAsync(observation, CancellationToken.None).GetAwaiter().GetResult() |> ignore
+    client.SubmitVerificationAsync(verification, CancellationToken.None).GetAwaiter().GetResult() |> ignore
+    probe.RequestedUris
+
+let routesUnder root =
+    [ root + "/api/v1/observations"; root + "/api/v1/verification-results" ]
+
+[ "https://api.example.test", "https://api.example.test"
+  "https://api.example.test/", "https://api.example.test"
+  "https://api.example.test:8443/staging/", "https://api.example.test:8443/staging"
+  "https://api.example.test/staging", "https://api.example.test/staging"
+  "https://api.example.test/team%20a/staging", "https://api.example.test/team%20a/staging"
+  "https://api.example.test/staging?ignored=1", "https://api.example.test/staging" ]
+|> List.iter (fun (address, root) ->
+    let actual = sentTo address
+    assertTrue (actual = routesUnder root) $"Base address {address} must keep its path; the requests went to {actual}")
 
 let httpRejected =
     try

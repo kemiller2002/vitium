@@ -130,3 +130,20 @@ test("parallel deliveries with same identifier converge to one stored receipt",a
   assert.equal(store.records.size,1);
   assert.equal(new Set(results.map(x=>JSON.parse(x.body).reference)).size,1);
 });
+test("a deployed stage name before the route is accepted only when it is the event's own stage",async()=>{
+  const submit=async(rawPath,stage)=>{
+    const {store,handle}=fixture();
+    const reply=await handle(http(valid(),{rawPath,requestContext:{stage,http:{method:"POST"},requestId:"req-safe"}}));
+    return [reply.statusCode,store.records.size];
+  };
+  assert.deepEqual(await submit("/staging/api/v1/reports","staging"),[201,1]);
+  assert.deepEqual(await submit("/production/api/v1/reports","production"),[201,1]);
+  // A custom domain sends the same stage without putting it in the path.
+  assert.deepEqual(await submit("/api/v1/reports","staging"),[201,1]);
+  assert.deepEqual(await submit("/api/v1/reports","$default"),[201,1]);
+  assert.deepEqual(await submit("/api/v1/reports","api"),[201,1]);
+  assert.deepEqual(await submit("/production/api/v1/reports","staging"),[404,0]);
+  assert.deepEqual(await submit("/staging/staging/api/v1/reports","staging"),[404,0]);
+  assert.deepEqual(await submit("/stagingapi/v1/reports","staging"),[404,0]);
+  assert.deepEqual(await submit("/staging/api/v1/reports",undefined),[404,0]);
+});
