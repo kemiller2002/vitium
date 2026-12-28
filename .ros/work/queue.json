@@ -122,10 +122,10 @@
       "description": null,
       "tags": [],
       "priority": "medium",
-      "status": "ready",
+      "status": "complete",
       "attachments": [],
       "createdAt": "2026-12-28T23:31:52Z",
-      "updatedAt": "2026-12-28T23:31:53Z",
+      "updatedAt": "2026-12-28T23:31:57Z",
       "createdBy": "unknown",
       "createdByActor": {
         "kind": "agent",

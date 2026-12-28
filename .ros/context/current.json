@@ -4,7 +4,7 @@
   "repository": "vitium",
   "actor": "ros-bootstrap",
   "startedAt": "2026-10-08T12:51:23.048Z",
-  "updatedAt": "2026-12-28T23:31:53Z",
+  "updatedAt": "2026-12-28T23:31:57Z",
   "baselineDirtyPaths": [],
   "workItems": [
     {
@@ -222,13 +222,44 @@
     {
       "id": "VIT-REQUEUE-001",
       "type": "task",
-      "state": "active",
-      "semanticState": "active",
-      "evidence": [],
-      "updatedAt": "2026-12-28T23:31:53Z",
+      "state": "complete",
+      "semanticState": "complete",
+      "evidence": [
+        {
+          "type": "implementation",
+          "path": "service/machine-outbox.mjs"
+        },
+        {
+          "type": "tests",
+          "path": "tests/machine-outbox-requeue.test.mjs"
+        }
+      ],
+      "updatedAt": "2026-12-28T23:31:57Z",
       "telemetryExecutionIds": [
         "EXE-20261228T233153993Z-5f36ce28"
-      ]
+      ],
+      "latestCheckpoint": {
+        "id": "2fa0e9d139465a85696b804d",
+        "recordedAt": "2026-12-28T23:31:56Z",
+        "executionId": "EXE-20261228T233153993Z-5f36ce28",
+        "repository": "vitium",
+        "branch": "claude/retry-and-requeue",
+        "commit": "05cb0027a27d09d1b2234afd93f8e1248222246c",
+        "remote": {
+          "name": "origin",
+          "url": "https://github.com/kemiller2002/vitium"
+        },
+        "remoteBranch": "claude/retry-and-requeue",
+        "remoteCommit": "05cb0027a27d09d1b2234afd93f8e1248222246c",
+        "summary": "Outbox retries for 24 hours; dead reports can be requeued with actor and reason; 127 tests pass",
+        "nextAction": "Complete",
+        "verification": {
+          "status": "verified",
+          "mechanism": "git-remote-observation"
+        }
+      },
+      "completedAt": "2026-12-28T23:31:57Z",
+      "conclusion": "Outbox retries for 24 hours; dead reports can be requeued with actor and reason; 127 tests pass"
     }
   ]
 }
