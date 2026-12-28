@@ -47,6 +47,11 @@ type VitiumClient(httpClient: HttpClient, tokenProvider: IAccessTokenProvider) =
     let makeError code message status retryable =
         Error { Code = code; Message = message; StatusCode = status; Retryable = retryable }
 
+    // Routes are added below the whole base address, so a stage or path prefix is kept with or without
+    // its final slash. A query or fragment on the base address is not part of a route.
+    let endpoint (route: string) =
+        Uri(httpClient.BaseAddress.GetLeftPart(UriPartial.Path).TrimEnd('/') + route)
+
     let send (route: string) (eventId: Guid) (payload: obj) (ct: CancellationToken) =
         task {
             if eventId = Guid.Empty then
@@ -58,7 +63,7 @@ type VitiumClient(httpClient: HttpClient, tokenProvider: IAccessTokenProvider) =
                     if String.IsNullOrWhiteSpace token then
                         return makeError "authentication_unavailable" "Machine identity token was unavailable." 0 false
                     else
-                        use request = new HttpRequestMessage(HttpMethod.Post, route)
+                        use request = new HttpRequestMessage(HttpMethod.Post, endpoint route)
                         request.Headers.Authorization <- AuthenticationHeaderValue("Bearer", token)
                         request.Headers.Add("Idempotency-Key", eventId.ToString("D"))
                         request.Content <- new StringContent(

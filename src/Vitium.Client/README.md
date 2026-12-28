@@ -21,6 +21,10 @@ http.BaseAddress <- Uri("https://your-approved-vitium-api.example/")
 let client = VitiumClient(http, tokenProvider)
 ```
 
+The base address must use HTTPS. It may include a stage or path prefix: with
+`https://host.example/staging`, with or without a final slash, observations go to
+`https://host.example/staging/api/v1/observations`.
+
 Call `ReportObservationAsync` for detected failures or
 `SubmitVerificationAsync` for actual independent test results. Passing tests
 do not directly resolve defects; Vitium applies its governed transition rules.

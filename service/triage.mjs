@@ -1,6 +1,8 @@
 // Pure Ordo-candidate transition semantics. This module is NOT deployed as an admin
 // API and is NOT Ordo authority. Operators need a separately authorized
 // persistence/identity boundary. Requirements: VIT-LCY-010..013, VIT-VER-009..011.
+import {limits} from "./machine-observation.mjs";
+
 export const observationStates=Object.freeze(["received","quarantined","accepted-for-triage","classified","rejected"]);
 export const defectStates=Object.freeze([
   "new","triaged","reproducing","confirmed","in-progress",
@@ -44,6 +46,7 @@ export class TransitionError extends Error {
 const refuse=message=>{throw new TransitionError(message);};
 const has=value=>typeof value==="string" && value.trim().length>0;
 const timestamp=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/;
+const isInstant=value=>timestamp.test(value||"") && !Number.isNaN(Date.parse(value));
 const lastWhere=(history,predicate)=>[...history].reverse().find(predicate);
 // Identities compare case-, width- and whitespace-insensitively so "Alice " cannot pose as an independent verifier.
 export const sameActor=(a,b)=>has(a) && has(b) && a.normalize("NFKC").trim().toLowerCase()===b.normalize("NFKC").trim().toLowerCase();
@@ -119,8 +122,13 @@ const guards=Object.freeze([
   function rationale(record,command){
     if (!has(command.reason) || command.reason.length>1000) refuse("A bounded reason is required.");
   },
-  function chronology(record,command){
-    if (!timestamp.test(command.occurredAt||"") || Number.isNaN(Date.parse(command.occurredAt))) refuse("Timestamp required.");
+  function chronology(record,command,{now}){
+    if (!isInstant(command.occurredAt)) refuse("Timestamp required.");
+    if (now!==undefined) {
+      if (!isInstant(now)) refuse("The current time must be an ISO instant.");
+      // One future-dated event would make every later, correctly dated event out of order.
+      if (Date.parse(command.occurredAt)>Date.parse(now)+limits.maxClockSkewMs) refuse("The event is dated in the future.");
+    }
     const previous=lastWhere(record.history,event=>has(event.occurredAt));
     if (previous && Date.parse(command.occurredAt)<Date.parse(previous.occurredAt)) {
       refuse("Out-of-order event: it predates the latest recorded transition.");
@@ -217,7 +225,9 @@ const buildEvent=(record,command)=>Object.freeze({
   sequence:record.revision+1
 });
 
-export function transition(record, rawCommand, rawPolicy=defaultPolicy) {
+// `now` is an optional ISO instant from the effect boundary. When it is given, an event dated later than the
+// clock allowance is refused; without it this module reads no clock and cannot detect a future date.
+export function transition(record, rawCommand, rawPolicy=defaultPolicy, now=undefined) {
   if (!record || !rawCommand || typeof record!=="object" || typeof rawCommand!=="object") refuse("Invalid transition payload");
   const command=normalizeCommand(rawCommand);
   const policy=resolvePolicy(rawPolicy);
@@ -227,7 +237,7 @@ export function transition(record, rawCommand, rawPolicy=defaultPolicy) {
   const subject={...record,history};
   const verifying=!observation && record.state==="awaiting-verification" &&
     ["resolved","in-progress","awaiting-verification"].includes(command.to);
-  guards.forEach(guard=>guard(subject,command,{observation,verifying,policy}));
+  guards.forEach(guard=>guard(subject,command,{observation,verifying,policy,now}));
   const event=buildEvent(subject,command);
   return Object.freeze({
     ...record,state:command.to,revision:record.revision+1,
@@ -236,12 +246,12 @@ export function transition(record, rawCommand, rawPolicy=defaultPolicy) {
 }
 
 // "Reopen and resume" (VIT-LCY-011): both legal events are recorded, or neither is.
-export function reopenAndResume(record, reopen, resume, policy=defaultPolicy) {
+export function reopenAndResume(record, reopen, resume, policy=defaultPolicy, now=undefined) {
   if (!["resolved","closed"].includes(record?.state)) refuse("Reopen and resume applies only to resolved or closed defects.");
-  const reopened=transition(record,{...reopen,to:"reopened"},policy);
+  const reopened=transition(record,{...reopen,to:"reopened"},policy,now);
   const target=resume?.to??"in-progress";
   if (!["in-progress","reproducing"].includes(target)) refuse("Reopen and resume continues only to in-progress or reproducing.");
-  return transition(reopened,{...resume,to:target,expectedRevision:reopened.revision},policy);
+  return transition(reopened,{...resume,to:target,expectedRevision:reopened.revision},policy,now);
 }
 
 // Read model of every repair attempt, derived from (never replacing) the history.

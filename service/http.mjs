@@ -14,6 +14,9 @@ function response(status, data, origin, requestId) {
     body: JSON.stringify(data)
   };
 }
+const reportsRoute = "/api/v1/reports";
+// The default API address puts a named stage in front of the route; a custom domain does not.
+const isReportsRoute = (path, stage) => path === reportsRoute || Boolean(stage) && path === "/" + stage + reportsRoute;
 const header = (headers, key) => Object.entries(headers || {}).find(([k]) => k.toLowerCase() === key)?.[1];
 export function createHttpHandler(intake, {allowedOrigin = "https://vitium.echelonfoundry.com"} = {}) {
   return async function handle(event = {}) {
@@ -23,7 +26,7 @@ export function createHttpHandler(intake, {allowedOrigin = "https://vitium.echel
     if (origin !== allowedOrigin) return response(403,{code:"origin_denied",message:"This origin is not allowed."},null,requestId);
     const method = event.requestContext?.http?.method || event.httpMethod;
     const path = event.rawPath || event.path;
-    if (method !== "POST" || path !== "/api/v1/reports") {
+    if (method !== "POST" || !isReportsRoute(path, event.requestContext?.stage)) {
       return response(404,{code:"not_found",message:"This operation is unavailable."},safeOrigin,requestId);
     }
     const contentType = header(event.headers,"content-type") || "";

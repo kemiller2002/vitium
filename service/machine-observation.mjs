@@ -162,6 +162,7 @@ export function normalizeMachineObservation(raw, now) {
 // Candidate duplicate key (not an automatic merge): repository + check + category + normalized signature.
 // Commit and run are excluded so the same failure on distinct commits correlates as occurrences.
 export const normalizeSignature = value => value.toLowerCase()
+  .replace(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/g, "#")
   .replace(/\b[0-9a-f]{7,64}\b/g, "#")
   .replace(/\d+/g, "0")
   .replace(/\s+/g, " ")
@@ -170,8 +171,9 @@ export const fingerprint = observation => sha256([
   observation.source.repository, observation.subject.checkId,
   observation.finding.category, normalizeSignature(observation.finding.observed)
 ].join("\n"));
+// One run can check several environments; a failure in each is its own occurrence.
 export const occurrenceKey = observation => [
-  observation.subject.commit, observation.subject.runId, observation.subject.checkId
+  observation.subject.commit, observation.subject.runId, observation.subject.checkId, observation.subject.environment
 ].join("#");
 export const isVitiumEcho = observation =>
   typeof observation?.correlation?.causationEventId === "string" &&
@@ -190,7 +192,7 @@ export const groupOccurrences = observations => Object.freeze(Object.fromEntries
   }), {})).map(([key, items]) => [key, Object.freeze({
     candidateDuplicateKey: key,
     occurrences: Object.freeze([...new Map(items.map(item => [item.occurrenceKey, item])).values()]
-      .map(item => Object.freeze({ occurrenceKey: item.occurrenceKey, eventId: item.envelope.eventId, commit: item.envelope.subject.commit, runId: item.envelope.subject.runId }))),
+      .map(item => Object.freeze({ occurrenceKey: item.occurrenceKey, eventId: item.envelope.eventId, commit: item.envelope.subject.commit, runId: item.envelope.subject.runId, environment: item.envelope.subject.environment }))),
     deliveries: items.length
   })])
 ));

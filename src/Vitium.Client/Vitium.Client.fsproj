@@ -5,7 +5,7 @@
     <PackageId>EchelonFoundry.Vitium.Client</PackageId>
     <Version>0.1.0-preview.1</Version>
     <Authors>Echelon Foundry</Authors>
-    <PackageLicenseExpression>PolyForm-Noncommercial-1.0.0</PackageLicenseExpression>
+    <PackageLicenseFile>LICENSE</PackageLicenseFile>
     <Description>Authenticated, typed client for submitting Echelon Vitium observations and independent verification results.</Description>
     <PackageTags>echelon;vitium;client;defect;reporting</PackageTags>
     <PackageProjectUrl>https://github.com/kemiller2002/vitium</PackageProjectUrl>
@@ -19,5 +19,7 @@
     <ProjectReference Include="../Vitium.Contracts/Vitium.Contracts.fsproj" />
     <Compile Include="Client.fs" />
     <None Include="README.md" Pack="true" PackagePath="/" />
+    <None Include="../../LICENSE" Pack="true" PackagePath="/" />
+    <None Include="../../NOTICE" Pack="true" PackagePath="/" />
   </ItemGroup>
 </Project>

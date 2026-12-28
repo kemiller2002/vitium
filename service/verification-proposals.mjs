@@ -42,8 +42,8 @@ export function proposeFromMachineObservation(defect, item) {
   });
 }
 
-/** Applies a proposal under a human or independent verifier's own identity; proposal facts cannot be altered. */
-export function acceptProposal(defect, proposal, decision, policy) {
+/** Applies a proposal under a human or independent verifier's own identity; proposal facts cannot be altered. `now` is optional, as in transition(). */
+export function acceptProposal(defect, proposal, decision, policy, now) {
   if (!proposal) throw new TypeError("No proposal to accept.");
   const { to, verificationOutcome, attemptId, candidateRevision, evidenceId, workItemId } = proposal;
   if (proposal.selfReported && verificationOutcome === "passed") {
@@ -55,5 +55,5 @@ export function acceptProposal(defect, proposal, decision, policy) {
     inconclusiveCause: decision.inconclusiveCause,
     to, verificationOutcome, attemptId, candidateRevision, evidenceId,
     workItemId: workItemId ?? undefined
-  }, policy);
+  }, policy, now);
 }

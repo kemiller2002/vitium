@@ -51,6 +51,9 @@ jobs:
           dotnet pack src/Vitium.Client/Vitium.Client.fsproj -c Release --no-build -o artifacts/nuget
           test -f artifacts/nuget/EchelonFoundry.Vitium.Contracts.0.1.0-preview.1.nupkg
           test -f artifacts/nuget/EchelonFoundry.Vitium.Client.0.1.0-preview.1.nupkg
+          for package in artifacts/nuget/*.nupkg; do
+            for file in LICENSE NOTICE; do unzip -p "$package" "$file" | cmp - "$file"; done
+          done
       - name: Verify packages install into an unrelated F# consumer
         shell: bash
         run: |
