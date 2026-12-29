@@ -75,6 +75,13 @@ Use validated immutable source identifiers. Commit hash, system version, actor c
 - `eventId` identifies delivery idempotency; a stable finding fingerprint based on source repository + rule/test + affected version + normalized signature is a **candidate duplicate key**, not an automatic merge decision.
 - Preserve unique occurrences and run attempts even when they correlate with an existing defect. Do not erase original reports.
 - On Vitium outage, use bounded local outbox / retry with backoff and expiration, report non-delivery in origin build evidence, and avoid hiding the build's original result. If the repository policy makes reporting a mandatory gate, surface that as a **separate gate failure** rather than overwriting the test status.
+- The reference outbox (`service/machine-outbox.mjs`) works like this:
+  - A timeout, a network error, or status 408, 425, 429, 500, 502, 503 or 504 is tried again for up to 24 hours: at most 104 tries, with waits of 2 seconds doubling to 15 minutes.
+  - Any other refusal, such as 401 or 422, stops at once. The outbox cannot renew a token; the producer's `send` function must.
+  - An event that stops is kept with its full content and fails the reporting status. Adding the same event again does nothing.
+  - After repairing the cause, a named person or job calls `requeue` with a reason. The event keeps its ID, so the server does not store it twice. Send it with the same workload identity; another identity gets `409`.
+  - Each event can be requeued 5 times. The reporting status lists every request, accepted or refused.
+  - The server refuses events older than 7 days, so requeue before then.
 - Retries, concurrent delivery, replay and out-of-order events must not duplicate authoritative observations or regress state. Use expected revision/causation IDs, explicit reconciliation, and a dead-letter/repair path.
 - Never create infinite feedback: Vitium-originated issue updates must carry correlation/causation markers; adapters must detect their own echoes.
 - Direct machine ingestion does not authorize `resolved`, `closed`, `confirmed` or `in-progress` state transitions. A trusted verification result can be proposed for guarded transition only after policy checks.

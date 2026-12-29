@@ -115,6 +115,27 @@
       },
       "source": "manual",
       "sourceReference": null
+    },
+    {
+      "id": "VIT-REQUEUE-001",
+      "title": "Keep undelivered reports for a day and allow a deliberate requeue",
+      "description": null,
+      "tags": [],
+      "priority": "medium",
+      "status": "complete",
+      "attachments": [],
+      "createdAt": "2026-12-28T23:31:52Z",
+      "updatedAt": "2026-12-28T23:31:57Z",
+      "createdBy": "unknown",
+      "createdByActor": {
+        "kind": "agent",
+        "id": "anthropic/claude-code",
+        "provider": "anthropic",
+        "model": "unknown",
+        "runtime": "claude-code"
+      },
+      "source": "manual",
+      "sourceReference": null
     }
   ]
 }

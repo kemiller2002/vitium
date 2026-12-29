@@ -4,6 +4,7 @@ import { makeMachineIntake, MachineIntakeError } from "../service/machine-intake
 import { createMachineHttpHandler } from "../service/machine-http.mjs";
 import { defineBinding, AuthorizationError } from "../service/machine-auth.mjs";
 import { normalizeMachineObservation, groupOccurrences, fingerprint, occurrenceKey, normalizeSignature } from "../service/machine-observation.mjs";
+import { createOutbox, enqueue, drain, requeue } from "../service/machine-outbox.mjs";
 
 const now = "2026-10-08T12:00:00.000Z";
 const nowSeconds = Date.parse(now) / 1000;
@@ -311,4 +312,17 @@ test("verification results are stored as evidence under the binding's verificati
   // The same eventId cannot be reused across the two routes.
   const crossRoute = await handle(request(envelope({ top: { eventId: "b9d2d556-41ec-4cc4-bd0a-d03a5b0db188" } })));
   assert.equal(crossRoute.statusCode, 409);
+});
+
+test("a report the server stored but could not confirm is requeued without a second record", async () => {
+  const { store, intake } = fixture();
+  const submit = raw => intake.submit(raw, auth("praxis-token-0000000000"));
+  const lost = async raw => { await submit(raw); throw new Error("connection reset"); };
+  const outbox = await drain(enqueue(createOutbox({ maxAttempts: 1 }), envelope(), now), lost, now);
+  assert.deepEqual([outbox.deadLetters.length, store.records.size], [1, 1]);
+  const requeued = requeue(outbox, envelope().eventId, { actor: "operator-1", reason: "network repaired" }, now);
+  const receipts = [];
+  const done = await drain(requeued, async raw => { receipts.push(await submit(raw)); return { status: 200 }; }, now);
+  assert.deepEqual([done.delivered.length, done.deadLetters.length, store.records.size], [1, 0, 1]);
+  assert.deepEqual(receipts.map(ack => ack.replayed), [true]);
 });
